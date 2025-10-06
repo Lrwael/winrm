@@ -1,0 +1,39 @@
+---
+- name: Install Visual Studio Code (User Setup) from control node
+  hosts: windows
+  gather_facts: false
+  vars:
+    # Path on your control node (WSL)
+    local_installer_path: "/mnt/c/Users/USER/Downloads/VSCodeUserSetup-x64-1.104.3.exe"
+
+    # Destination path on the remote Windows host
+    remote_installer_path: "C:\\Temp\\VSCodeUserSetup-x64-1.104.3.exe"
+
+    # Silent install arguments
+    vscode_args: "/VERYSILENT /NORESTART /MERGETASKS=!runcode"
+
+  tasks:
+
+    - name: Ensure target temp directory exists
+      ansible.windows.win_file:
+        path: "C:\\Temp"
+        state: directory
+
+    - name: Copy VSCode installer from control node to target
+      ansible.windows.win_copy:
+        src: "{{ local_installer_path }}"
+        dest: "{{ remote_installer_path }}"
+
+    - name: Install Visual Studio Code silently (User Setup)
+      ansible.windows.win_package:
+        path: "{{ remote_installer_path }}"
+        arguments: "{{ vscode_args }}"
+        product_id: "Microsoft Visual Studio Code"
+        state: present
+        expected_return_code: [0, 3010]
+      register: vscode_install
+
+    - name: Show installation result
+      ansible.builtin.debug:
+        var: vscode_install
+

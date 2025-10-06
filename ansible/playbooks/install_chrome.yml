@@ -1,0 +1,48 @@
+---
+- name: Ensure Google Chrome is installed on Windows targets
+  hosts: windows
+  gather_facts: false
+  vars:
+    choco_path: 'C:\ProgramData\chocolatey\bin\choco.exe'
+    chrome_package_name: 'googlechrome'
+  tasks:
+
+    - name: Wait for WinRM to be available
+      ansible.builtin.wait_for_connection:
+        timeout: 60
+
+    - name: Check if Chocolatey is already installed
+      ansible.windows.win_stat:
+        path: "{{ choco_path }}"
+      register: choco_stat
+
+    - name: Install Chocolatey (if missing)
+      ansible.windows.win_command: >
+        C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -Command
+        "[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12;
+        iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))"
+      when: not choco_stat.stat.exists
+      register: choco_install
+      changed_when: "'Chocolatey' in (choco_install.stdout | default('')) or choco_install.rc == 0"
+
+    - name: Ensure Chocolatey bin directory exists
+      ansible.windows.win_file:
+        path: C:\ProgramData\chocolatey\bin
+        state: directory
+
+    - name: Ensure Chocolatey bin is in PATH (append only, do not overwrite)
+      ansible.windows.win_path:
+        elements:
+          - C:\ProgramData\chocolatey\bin
+        scope: machine
+        state: present
+
+    - name: Install Google Chrome using Chocolatey
+      chocolatey.chocolatey.win_chocolatey:
+        name: "{{ chrome_package_name }}"
+        state: present
+      register: chrome_install
+
+    - name: Show install result
+      ansible.builtin.debug:
+        var: chrome_install

@@ -1,0 +1,31 @@
+---
+- name: Uninstall Visual Studio Code (User Setup)
+  hosts: windows
+  gather_facts: false
+  vars:
+    user_name: "wael laaroussi"   # <-- replace with the actual username on the target
+    vscode_path: "C:\\Users\\{{ user_name }}\\AppData\\Local\\Programs\\Microsoft VS Code"
+    vscode_reg_path: "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Microsoft Visual Studio Code"
+
+  tasks:
+
+    - name: Remove VS Code installation folder (user scope)
+      ansible.windows.win_file:
+        path: "{{ vscode_path }}"
+        state: absent
+
+    - name: Remove VS Code uninstall registry key (if exists)
+      ansible.windows.win_regedit:
+        path: "{{ vscode_reg_path }}"
+        state: absent
+
+    - name: Confirm VS Code removal
+      ansible.windows.win_stat:
+        path: "{{ vscode_path }}"
+      register: check_vscode
+
+    - name: Display result
+      ansible.builtin.debug:
+        msg: >
+          {{ 'VS Code uninstalled successfully.' if not check_vscode.stat.exists else 'VS Code still present at ' + vscode_path }}
+
